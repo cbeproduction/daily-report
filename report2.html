@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Production and Dispatch Report</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 0; background-color: #f4f6f8; }
+    header { background-color: #2a9df4; color: white; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .container { display: flex; flex-wrap: wrap; max-width: 1200px; margin: 20px auto; gap: 20px; }
+    .formPanel, .listPanel { background-color: white; padding: 20px; border-radius: 10px; flex: 1; min-width: 300px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    input, textarea { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
+    button { margin-top: 15px; padding: 10px 20px; font-size: 16px; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s; }
+    button:hover { opacity: 0.9; }
+    .saveBtn { background-color: #2a9df4; color: white; }
+    .clearBtn { background-color: #f39c12; color: white; }
+    .exportBtn { background-color: #27ae60; color: white; margin-left: 10px; }
+    .reportItem { border: 1px solid #ddd; padding: 10px; margin-top: 10px; border-radius: 5px; background-color: #f9f9f9; }
+    .reportItem button { margin-top: 5px; margin-right: 5px; font-size: 14px; padding: 5px 10px; }
+    .listPanel { max-height: 600px; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<header>Daily Production and Dispatch Report</header>
+
+<div class="container">
+    <div class="formPanel">
+        <h2>New Report</h2>
+        <form id="reportForm">
+            <label for="date">Date:</label>
+            <input type="date" id="date" required>
+
+            <label for="production">Production Details:</label>
+            <textarea id="production" rows="4" required></textarea>
+
+            <label for="dispatch">Dispatch Details:</label>
+            <textarea id="dispatch" rows="4" required></textarea>
+
+            <label for="remarks">Remarks:</label>
+            <textarea id="remarks" rows="2"></textarea>
+
+            <button type="button" class="saveBtn" onclick="saveReport()">Save Report</button>
+            <button type="button" class="clearBtn" onclick="clearForm()">Clear Form</button>
+            <button type="button" class="exportBtn" onclick="exportCSV()">Download CSV</button>
+        </form>
+    </div>
+
+    <div class="listPanel">
+        <h2>Saved Reports</h2>
+        <div id="reportItems"></div>
+    </div>
+</div>
+
+<script>
+function loadReports() {
+    const reports = JSON.parse(localStorage.getItem('dailyReports')) || [];
+    const container = document.getElementById('reportItems');
+    container.innerHTML = '';
+
+    if(reports.length === 0){
+        container.innerHTML = '<p>No reports saved yet.</p>';
+        return;
+    }
+
+    reports.forEach((report, index) => {
+        const div = document.createElement('div');
+        div.className = 'reportItem';
+        div.innerHTML = `
+            <strong>Date:</strong> ${report.date}<br>
+            <strong>Production:</strong> ${report.production.replace(/\n/g,'<br>')}<br>
+            <strong>Dispatch:</strong> ${report.dispatch.replace(/\n/g,'<br>')}<br>
+            <strong>Remarks:</strong> ${report.remarks.replace(/\n/g,'<br>')}<br>
+            <button onclick="printReport(${index})">Print</button>
+            <button onclick="deleteReport(${index})">Delete</button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function saveReport() {
+    const date = document.getElementById('date').value;
+    const production = document.getElementById('production').value;
+    const dispatch = document.getElementById('dispatch').value;
+    const remarks = document.getElementById('remarks').value;
+
+    if (!date || !production || !dispatch) {
+        alert("Please fill in all required fields.");
+        return;
+    }
+
+    const reportData = { date, production, dispatch, remarks };
+    const reports = JSON.parse(localStorage.getItem('dailyReports')) || [];
+    reports.push(reportData);
+    localStorage.setItem('dailyReports', JSON.stringify(reports));
+
+    alert("Report saved successfully!");
+    clearForm();
+    loadReports();
+}
+
+function printReport(index) {
+    const reports = JSON.parse(localStorage.getItem('dailyReports')) || [];
+    if(!reports[index]) return;
+    const r = reports[index];
+    const printWindow = window.open('', '', 'width=800,height=600');
+    printWindow.document.write(`<h2 style="text-align:center;">Daily Production and Dispatch Report</h2>
+        <p><strong>Date:</strong> ${r.date}</p>
+        <p><strong>Production:</strong><br>${r.production.replace(/\n/g,'<br>')}</p>
+        <p><strong>Dispatch:</strong><br>${r.dispatch.replace(/\n/g,'<br>')}</p>
+        <p><strong>Remarks:</strong><br>${r.remarks.replace(/\n/g,'<br>')}</p>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+}
+
+function deleteReport(index) {
+    let reports = JSON.parse(localStorage.getItem('dailyReports')) || [];
+    reports.splice(index,1);
+    localStorage.setItem('dailyReports', JSON.stringify(reports));
+    loadReports();
+}
+
+function clearForm() {
+    document.getElementById('reportForm').reset();
+}
+
+// Export all reports as CSV
+function exportCSV() {
+    const reports = JSON.parse(localStorage.getItem('dailyReports')) || [];
+    if(reports.length === 0){
+        alert("No reports to export.");
+        return;
+    }
+
+    let csv = "Date,Production,Dispatch,Remarks\n";
+    reports.forEach(r => {
+        const row = `"${r.date}","${r.production.replace(/"/g,'""')}","${r.dispatch.replace(/"/g,'""')}","${r.remarks.replace(/"/g,'""')}"`;
+        csv += row + "\n";
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "Daily_Reports.csv");
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Initialize list on page load
+loadReports();
+</script>
+
+</body>
+</html>
